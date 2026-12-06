@@ -76,7 +76,14 @@ function toggle(which){if(which==="inv"){inventoryOpen=!inventoryOpen;document.q
 document.querySelector("#invBtn").onclick=()=>toggle("inv");document.querySelector("#craftBtn").onclick=()=>toggle("craft");
 document.querySelector("#join").onclick=()=>{socket.emit("join",document.querySelector("#name").value);document.querySelector("#login").style.display="none"};
 socket.on("init",d=>{myId=d.id;world=d.world;players=d.players;drops=d.drops;structures=d.structures;me=players[myId];renderUI();notify("Welcome to the shared world!")});
-socket.on("playerJoin",p=>players[p.id]=p);socket.on("playerMove",p=>players[p.id]=p);socket.on("playerLeave",id=>delete players[id]);
+socket.on("playerJoin", p => players[p.id] = p);
+
+socket.on("playerMove", p => {
+  players[p.id] = p;
+  if (p.id === myId) me = players[p.id];
+});
+
+socket.on("playerLeave", id => delete players[id]);
 socket.on("tileUpdate",d=>{world[d.y][d.x]=d.tile;if(d.drop)drops.push(d.drop)});
 socket.on("dropRemove",id=>drops=drops.filter(d=>d.id!==id));socket.on("picked",k=>add(k));
 socket.on("structureUpdate",d=>structures[d.key]=d.value);
@@ -121,10 +128,27 @@ let last=0;function physics(ts){if(!me){requestAnimationFrame(physics);return}le
  if(jump&&me.onGround){me.vy=-480;me.onGround=false}
  if(grapple){let dx=grapple.x-me.x,dy=grapple.y-me.y,dist=Math.hypot(dx,dy);me.vx+=dx/(dist||1)*700*dt;me.vy+=dy/(dist||1)*700*dt;if(dist<30)grapple=null}
  me.vy+= (gliding?450:1100)*dt;if(gliding)me.vy=Math.min(me.vy,110);
- me.x+=me.vx*dt;me.y+=me.vy*dt;me.x=Math.max(0,Math.min(W*TILE-30,me.x));
- const tx=Math.floor((me.x+12)/TILE),ty=Math.floor((me.y+30)/TILE);
- me.onGround=false;if(world[ty]?.[tx]||world[ty]?.[tx+1]){me.y=ty*TILE-30;me.vy=0;me.onGround=true}
- if(me.y>H*TILE-50){me.y=H*TILE-50;me.vy=0;me.onGround=true}
+  me.vy = 0;
+      me.onGround = true;
+      break;
+    }
+  } else {
+    if (
+      world[topTile]?.[leftTile] ||
+      world[topTile]?.[rightTile]
+    ) {
+      me.y = (topTile + 1) * TILE;
+      me.vy = 0;
+      break;
+    }
+  }
+}
+
+if (me.y > H * TILE - 50) {
+  me.y = H * TILE - 50;
+  me.vy = 0;
+  me.onGround = true;
+}
  for(const d of drops){if(Math.hypot(d.x-me.x,d.y-me.y)<35)socket.emit("dropPickup",d.id)}
  if(ts%90<20)socket.emit("move",{x:me.x,y:me.y,vx:me.vx,vy:me.vy,facing});
  document.querySelector("#statText").textContent=`x ${Math.floor(me.x/TILE)} · y ${Math.floor(me.y/TILE)} · ${gliding?"Gliding":"Exploring"}`;
