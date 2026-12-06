@@ -132,38 +132,124 @@ function draw(){
  if(showMap){ctx.fillStyle="#101827dd";ctx.fillRect(20,80,Math.min(420,w-40),190);ctx.fillStyle="#d9efff";ctx.font="14px system-ui";ctx.fillText("WORLD MAP — your position is marked",32,102);const mw=Math.min(390,w-64);ctx.fillStyle="#567";ctx.fillRect(32,115,mw,130);ctx.fillStyle="#f9d66b";ctx.fillRect(32+me.x/(W*TILE)*mw-3,115+me.y/(H*TILE)*130-3,7,7)}
  requestAnimationFrame(draw)
 }
-let last=0;function physics(ts){if(!me){requestAnimationFrame(physics);return}let dt=Math.min(.04,(ts-last)/1000||.016);last=ts;
- const left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright,jump=keys[" "]||keys.w||keys.arrowup;
- me.vx=(right-left)*220;if(left)facing=-1;if(right)facing=1;
- gliding=!!(keys.shift&&gear.back==="glider"||keys.shift&&count("glider")>0);
- if(jump&&me.onGround){me.vy=-480;me.onGround=false}
- if(grapple){let dx=grapple.x-me.x,dy=grapple.y-me.y,dist=Math.hypot(dx,dy);me.vx+=dx/(dist||1)*700*dt;me.vy+=dy/(dist||1)*700*dt;if(dist<30)grapple=null}
- me.vy+= (gliding?450:1100)*dt;if(gliding)me.vy=Math.min(me.vy,110);
-  me.vy = 0;
-      me.onGround = true;
-      break;
-    }
-  } else {
-    if (
-      world[topTile]?.[leftTile] ||
-      world[topTile]?.[rightTile]
-    ) {
-      me.y = (topTile + 1) * TILE;
-      me.vy = 0;
-      break;
+let last=0;function physics(ts){
+let last = 0;
+
+function physics(ts) {
+  if (!me) {
+    requestAnimationFrame(physics);
+    return;
+  }
+
+  let dt = Math.min(0.04, (ts - last) / 1000 || 0.016);
+  last = ts;
+
+  const left = keys.a || keys.arrowleft;
+  const right = keys.d || keys.arrowright;
+  const jump = keys[" "] || keys.w || keys.arrowup;
+
+  me.vx = (right - left) * 220;
+
+  if (left) facing = -1;
+  if (right) facing = 1;
+
+  gliding = !!(
+    keys.shift &&
+    (gear.back === "glider" || count("glider") > 0)
+  );
+
+  if (jump && me.onGround) {
+    me.vy = -480;
+    me.onGround = false;
+  }
+
+  if (grapple) {
+    const dx = grapple.x - me.x;
+    const dy = grapple.y - me.y;
+    const dist = Math.hypot(dx, dy);
+
+    me.vx += dx / (dist || 1) * 700 * dt;
+    me.vy += dy / (dist || 1) * 700 * dt;
+
+    if (dist < 30) grapple = null;
+  }
+
+  me.vy += (gliding ? 450 : 1100) * dt;
+
+  if (gliding) {
+    me.vy = Math.min(me.vy, 110);
+  }
+
+  // Horizontal movement
+  me.x += me.vx * dt;
+  me.x = Math.max(0, Math.min(W * TILE - 24, me.x));
+
+  // Vertical movement and terrain collision
+  me.onGround = false;
+
+  const movementY = me.vy * dt;
+  const steps = Math.max(1, Math.ceil(Math.abs(movementY) / 6));
+  const stepY = movementY / steps;
+
+  for (let i = 0; i < steps; i++) {
+    me.y += stepY;
+
+    const leftTile = Math.floor((me.x + 3) / TILE);
+    const rightTile = Math.floor((me.x + 21) / TILE);
+    const bottomTile = Math.floor((me.y + 30) / TILE);
+    const topTile = Math.floor(me.y / TILE);
+
+    if (stepY >= 0) {
+      if (
+        world[bottomTile]?.[leftTile] ||
+        world[bottomTile]?.[rightTile]
+      ) {
+        me.y = bottomTile * TILE - 30;
+        me.vy = 0;
+        me.onGround = true;
+        break;
+      }
+    } else {
+      if (
+        world[topTile]?.[leftTile] ||
+        world[topTile]?.[rightTile]
+      ) {
+        me.y = (topTile + 1) * TILE;
+        me.vy = 0;
+        break;
+      }
     }
   }
-}
 
-if (me.y > H * TILE - 50) {
-  me.y = H * TILE - 50;
-  me.vy = 0;
-  me.onGround = true;
-}
- for(const d of drops){if(Math.hypot(d.x-me.x,d.y-me.y)<35)socket.emit("dropPickup",d.id)}
- if(ts%90<20)socket.emit("move",{x:me.x,y:me.y,vx:me.vx,vy:me.vy,facing});
- document.querySelector("#statText").textContent=`x ${Math.floor(me.x/TILE)} · y ${Math.floor(me.y/TILE)} · ${gliding?"Gliding":"Exploring"}`;
- requestAnimationFrame(physics)
+  // World boundary
+  if (me.y > H * TILE - 50) {
+    me.y = H * TILE - 50;
+    me.vy = 0;
+    me.onGround = true;
+  }
+
+  // Pick up nearby drops
+  for (const d of drops) {
+    if (Math.hypot(d.x - me.x, d.y - me.y) < 35) {
+      socket.emit("dropPickup", d.id);
+    }
+  }
+
+  // Multiplayer synchronization
+  if (ts % 90 < 20) {
+    socket.emit("move", {
+      x: me.x,
+      y: me.y,
+      vx: me.vx,
+      vy: me.vy,
+      facing
+    });
+  }
+
+  document.querySelector("#statText").textContent =
+    `x ${Math.floor(me.x / TILE)} · y ${Math.floor(me.y / TILE)} · ${gliding ? "Gliding" : "Exploring"}`;
+
+  requestAnimationFrame(physics);
 }
 renderUI();requestAnimationFrame(draw);requestAnimationFrame(physics);
 </script></body></html>
