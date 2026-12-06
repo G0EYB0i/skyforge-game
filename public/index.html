@@ -85,8 +85,41 @@ window.craft=id=>{const r=recipes.find(r=>r[0]===id);if(!r||!can(r[2]))return;sp
 window.selected=selected;
 function toggle(which){if(which==="inv"){inventoryOpen=!inventoryOpen;document.querySelector("#inventory").style.display=inventoryOpen?"block":"none"}if(which==="craft"){craftOpen=!craftOpen;document.querySelector("#craft").style.display=craftOpen?"block":"none"}}
 document.querySelector("#invBtn").onclick=()=>toggle("inv");document.querySelector("#craftBtn").onclick=()=>toggle("craft");
-document.querySelector("#join").onclick=()=>{socket.emit("join",document.querySelector("#name").value);document.querySelector("#login").style.display="none"};
-socket.on("init",d=>{myId=d.id;world=d.world;players=d.players;drops=d.drops;structures=d.structures;me=players[myId];renderUI();notify("Welcome to the shared world!")});
+document.querySelector("#join").onclick = () => {
+  const name = document.querySelector("#name").value.trim() || "Wanderer";
+
+  if (!socket.connected) {
+    notify("Connecting to server...");
+
+    socket.connect();
+
+    socket.once("connect", () => {
+      socket.emit("join", name);
+    });
+
+    socket.once("connect_error", () => {
+      notify("Connection failed. Try refreshing.");
+    });
+
+    return;
+  }
+
+  socket.emit("join", name);
+};
+
+socket.on("init", d => {
+  myId = d.id;
+  world = d.world;
+  players = d.players;
+  drops = d.drops;
+  structures = d.structures;
+  me = players[myId];
+
+  document.querySelector("#login").style.display = "none";
+
+  renderUI();
+  notify("Welcome to the shared world!");
+});
 socket.on("playerJoin", p => players[p.id] = p);
 
 socket.on("playerMove", p => {
