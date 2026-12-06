@@ -35,6 +35,17 @@ h2,h3{margin:4px 0 10px}#help{left:12px;bottom:12px;max-width:330px}
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket=io(), canvas=document.querySelector("#game"),ctx=canvas.getContext("2d");
+ socket.on("connect", () => {
+  console.log("CONNECTED TO SKYFORGE:", socket.id);
+});
+
+socket.on("connect_error", error => {
+  console.log("SKYFORGE CONNECTION ERROR:", error.message);
+});
+
+socket.on("disconnect", reason => {
+  console.log("SKYFORGE DISCONNECTED:", reason);
+});
 const TILE=32, W=180,H=90; let world=[],players={},drops=[],structures={},me=null,myId=null,camera={x:0,y:0};
 let keys={},mouse={x:0,y:0,down:false},facing=1,selected=0,showMap=false,inventoryOpen=false,craftOpen=false;
 let inventory={wood:12,stone:8,dirt:20,grass:0,copper_ore:2,copper_ingot:0,crystal:0,fiber:8,leather:0,gel:0,plank:0,rope:0,iron_ore:0,iron_ingot:0,star_shard:0};
